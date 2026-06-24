@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PHOSPHERE // Spatial Attention Tomography</title>
+<style>
+:root{
+  --bg:#efe2d1; --paper:#fff8ef; --paper2:#f8eddf; --line:#d7c4ad;
+  --brown:#7b4d31; --brown2:#9b6b49; --sage:#6f8a68; --sage2:#a7b08c;
+  --rose:#c85d76; --gold:#d4a84c; --ink:#4b3a31; --muted:#88766a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Arial, sans-serif}
+body{display:grid;grid-template-rows:50px minmax(0,1fr) 70px}
+header{display:grid;grid-template-columns:1.2fr 1fr 1.2fr;align-items:center;padding:0 16px;background:rgba(255,248,239,.96);border-bottom:1px solid var(--line);font-family:"Courier New",monospace;font-weight:700}
+.brand{font-size:16px;letter-spacing:.05em;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brand span{color:var(--sage)}
+#topStatus{text-align:center;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#camStatus{text-align:right;color:var(--sage);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app{min-height:0;display:grid;grid-template-columns:240px minmax(500px,1fr) 260px;gap:10px;padding:10px 14px;overflow:hidden}
+.col{min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:5px;scrollbar-width:thin;scrollbar-color:rgba(123,77,49,.35) transparent}
+.col::-webkit-scrollbar{width:6px}.col::-webkit-scrollbar-thumb{background:rgba(123,77,49,.35);border-radius:999px}
+.card{background:rgba(255,248,239,.9);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;box-shadow:0 8px 24px rgba(70,45,28,.06)}
+.card h3{margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line);font:700 11px "Courier New",monospace;letter-spacing:.05em;color:var(--brown);text-transform:uppercase}
+.row{display:grid;grid-template-columns:1fr auto;gap:6px;margin:6px 0;font:700 11px "Courier New",monospace;overflow:hidden}.lab{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.val{color:var(--sage);text-align:right;white-space:nowrap}
+.progress{height:8px;border-radius:999px;background:#e7d7c2;overflow:hidden;margin:8px 0}.bar{height:100%;width:45%;background:linear-gradient(90deg,var(--sage),var(--gold),var(--rose))}
+.badge{margin-top:6px;border:1px solid rgba(111,138,104,.35);background:rgba(111,138,104,.08);border-radius:999px;padding:6px;text-align:center;color:var(--sage);font:700 10px "Courier New",monospace}
+.center{min-height:0;display:grid;grid-template-rows:48px minmax(0,1fr);gap:8px;overflow:hidden}
+.tabs{justify-self:center;display:flex;gap:3px;align-items:center;padding:5px;background:rgba(255,248,239,.88);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px rgba(70,45,28,.06);max-width:100%;overflow:hidden}
+.tab{border:1px solid var(--line);background:rgba(255,255,255,.45);border-radius:999px;padding:6px 9px;min-width:0;font:700 10px Arial;color:var(--brown);cursor:pointer;white-space:nowrap}
+.tab.active{background:var(--brown);color:white;border-color:var(--brown)}
+#viewWrap{min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#viewport{width:min(100%,900px);aspect-ratio:16/9;max-height:100%;position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#ddc5ac;box-shadow:0 12px 40px rgba(70,45,28,.12)}
+#room,#video,#canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#video{display:none;transform:scaleX(-1)}
+#room{background:linear-gradient(180deg,rgba(255,255,255,.28),transparent 34%),linear-gradient(90deg,rgba(255,255,255,.18) 0 32%,rgba(175,138,100,.16) 32% 68%,rgba(255,255,255,.14) 68%),#d3b99c}
+#room:after{content:"";position:absolute;left:0;right:0;top:36%;bottom:0;background:repeating-linear-gradient(90deg,transparent 0 90px,rgba(117,74,49,.08) 91px),repeating-linear-gradient(0deg,transparent 0 58px,rgba(117,74,49,.07) 59px);transform:perspective(520px) rotateX(52deg);transform-origin:top center}
+#canvas{z-index:5}
+.info{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(540px,85%);background:rgba(255,248,239,.96);border:1px solid var(--line);border-radius:12px;padding:10px 36px 10px 14px;box-shadow:0 12px 30px rgba(70,45,28,.1);z-index:20}
+.info.hidden{display:none}.info h2{margin:0 0 4px;color:var(--brown);font-size:15px}.info p{margin:0;color:#806d60;line-height:1.3;font-size:12px}.x{position:absolute;top:6px;right:10px;border:0;background:transparent;font:bold 18px Arial;color:var(--brown);cursor:pointer}.x:hover{color:var(--rose)}
+.hand{position:absolute;top:60px;left:50%;transform:translateX(-50%);background:rgba(123,77,49,.92);color:white;border-radius:999px;padding:7px 12px;font:700 12px Arial;z-index:10;display:none}
+.prompt{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(255,248,239,.9);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:700 12px "Courier New",monospace;color:var(--brown);z-index:10;max-width:85%;text-align:center}
+.counter{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font:800 20px Arial;color:rgba(123,77,49,.24);letter-spacing:.06em;z-index:8}.counter b{color:var(--gold)}
+footer{display:flex;justify-content:center;align-items:center;gap:8px;background:rgba(255,248,239,.96);border-top:1px solid var(--line)}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:8px 16px;min-width:90px;color:var(--brown);font:700 13px Arial;cursor:pointer}.btn.primary{background:var(--sage);color:white}.btn.stop{background:#fff3f5;color:var(--rose)}
+#brain{width:100%;height:150px;border:1px solid var(--line);border-radius:10px;background:#fffaf2}
+.legend{display:grid;grid-template-columns:1fr auto;gap:6px;margin:6px 0;font:700 11px "Courier New",monospace;color:var(--muted);overflow:hidden}.legend span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.legend b{color:var(--sage);text-align:right;white-space:nowrap}
+.log{height:140px;overflow:auto;font:11px/1.4 "Courier New",monospace;color:var(--muted)}.log div{margin:0 0 5px}.log div:first-child{color:var(--sage);font-weight:700}
+.hideAssess .counter,.hideAssess .hand,.hideAssess .prompt{display:none!important}
+@media(max-width:1120px){
+  #app{grid-template-columns:200px minmax(460px,1fr) 210px;gap:8px}
+  .tab{padding:5px 7px;min-width:auto;font-size:10px}
+  .row{font-size:10px}
+  .card{padding:10px}
+  .brand{font-size:14px}
+  #topStatus,#camStatus{font-size:11px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">PHOSPHERE // <span>Spatial Attention Tomography</span></div>
+  <div id="topStatus">Ready for Baseline Assessment</div>
+  <div id="camStatus">Camera pending</div>
+</header>
+
+<main id="app">
+  <aside class="col">
+    <section class="card" id="profileCard">
+      <h3>Simulated Patient Profile</h3>
+      <div style="font:700 10px 'Courier New',monospace;color:var(--muted);margin-bottom:6px">Load a deficit profile to drive the full pipeline</div>
+      <select id="profileSelect" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--brown);font:700 11px 'Courier New',monospace;cursor:pointer;margin-bottom:8px">
+        <option value="">— Live Assessment —</option>
+        <option value="leftNear">Left Near Deficit</option>
+        <option value="leftFar">Left Far Deficit</option>
+        <option value="rightNear">Right Near Deficit</option>
+        <option value="rightFar">Right Far Deficit</option>
+        <option value="severeLeft">Severe Left Neglect</option>
+        <option value="severeRight">Severe Right Neglect</option>
+        <option value="peripheral">Peripheral Loss Pattern</option>
+        <option value="balanced">Balanced Attention</option>
+      </select>
+      <div id="profileBadge" class="badge" style="display:none;background:rgba(200,93,118,.09);border-color:rgba(200,93,118,.35);color:var(--rose)">SIMULATED PATIENT DATA</div>
+    </section>
+    <section class="card">
+      <h3>Module 1 — Baseline Assessment</h3>
+      <div class="row"><span class="lab">Medical use</span><span class="val">post-stroke neglect</span></div>
+      <div class="row"><span class="lab">Probe target</span><span class="val" id="probeVal">—</span></div>
+      <div class="row"><span class="lab">Depth plane</span><span class="val gold" id="depthVal">—</span></div>
+      <div class="row"><span class="lab">Left / right</span><span class="val" id="lrVal">0 / 0</span></div>
+      <div class="row"><span class="lab">Mean response</span><span class="val" id="meanVal">— ms</span></div>
+      <div class="row"><span class="lab">Bias index</span><span class="val warn" id="biasVal">collect more</span></div>
+      <div class="progress"><div id="biasBar" class="bar"></div></div>
+      <div class="badge">Clinical attention probes, not collectibles</div>
+    </section>
+    <section class="card">
+      <h3>Room → Retina → Cortex</h3>
+      <div class="row"><span class="lab">Room-space</span><span class="val" id="roomVal">—</span></div>
+      <div class="row"><span class="lab">Visual angle</span><span class="val" id="angleVal">—</span></div>
+      <div class="row"><span class="lab">Retinotopic field</span><span class="val" id="retinoVal">—</span></div>
+      <div class="row"><span class="lab">MNI target</span><span class="val gold" id="mniVal">—</span></div>
+      <div class="row"><span class="lab">Cue condition</span><span class="val warn" id="cueVal">—</span></div>
+    </section>
+    <section class="card">
+      <h3>Skull-Aware Planning</h3>
+      <div class="row"><span class="lab">Skull density</span><span class="val" id="densityText">1.74 g/cm³</span></div>
+      <input id="density" type="range" min="1.30" max="2.30" step="0.01" value="1.74" style="width:100%;accent-color:var(--sage)">
+      <div class="row"><span class="lab">Phase delay</span><span class="val warn" id="phaseVal">—</span></div>
+      <div class="row"><span class="lab">Correction vector</span><span class="val" id="vectorVal">—</span></div>
+      <div class="row"><span class="lab">Focal error</span><span class="val warn" id="focalVal">—</span></div>
+    </section>
+  </aside>
+
+  <section class="center">
+    <nav class="tabs">
+      <button class="tab active" data-mode="assess">Assess</button>
+      <button class="tab" data-mode="rehab">Rehab</button>
+      <button class="tab" data-mode="module2">Attention Map</button>
+      <button class="tab" data-mode="module3">Retinotopic</button>
+      <button class="tab" data-mode="wavefront">Skull Plan</button>
+      <button class="tab" data-mode="module5">Targeted Therapy</button>
+      <button class="tab" data-mode="safety">Safety</button>
+      <button class="tab" data-mode="report">Report</button>
+    </nav>
+    <div id="viewWrap">
+      <div id="viewport">
+        <div id="room"></div>
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="canvas"></canvas>
+        <div id="info" class="info"><button class="x" id="closeInfo">×</button><h2>Baseline Assessment</h2><p>Open hand reaches the clinical attention probe; closed fist holds; open hand releases it into the dataset.</p></div>
+        <div id="handLabel" class="hand">HAND DETECTED</div>
+        <div id="prompt" class="prompt">Enable camera or use simulated room, then press Start.</div>
+        <div id="counter" class="counter">RESPONSES <b id="respVal">0</b></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="col">
+    <section class="card">
+      <h3>Brain Analysis Tract</h3>
+      <canvas id="brain" width="360" height="150"></canvas>
+      <div class="legend"><span>Room-space probe</span><b id="legRoom">—</b></div>
+      <div class="legend"><span>Retinotopic field</span><b id="legRetino">—</b></div>
+      <div class="legend"><span>Cortical target</span><b id="legTarget">—</b></div>
+      <div class="legend"><span>Skull phase lens</span><b id="legSkull">—</b></div>
+    </section>
+    <section class="card">
+      <h3>Clinical Pipeline Log</h3>
+      <div id="log" class="log"><div>&gt; System loaded. Assessment has not started.</div></div>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <button id="startBtn" class="btn primary">Start</button>
+  <button id="pauseBtn" class="btn">Pause</button>
+  <button id="stopBtn" class="btn stop">Stop / End</button>
+  <button id="camBtn" class="btn">Enable Camera</button>
+  <button id="newBtn" class="btn">New Probe</button>
+  <button id="exportBtn" class="btn">Export Report</button>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script>
+const $=q=>document.querySelector(q), $$=q=>document.querySelectorAll(q);
+const vp=$('#viewport'), can=$('#canvas'), ctx=can.getContext('2d'), video=$('#video'), brain=$('#brain'), bctx=brain.getContext('2d');
+const S={mode:'assess',running:false,paused:false,camera:false,sim:false,w:0,h:0,target:null,responses:0,left:0,right:0,rts:[],records:[],density:1.74,handState:'none',handX:.5,handY:.5,grabbed:false,lastMP:0,scroll:{module2:0,module3:0,wavefront:0,module5:0,report:0},max:{module2:0,module3:0,wavefront:0,module5:0,report:0}};
+const shapes=['circle','triangle','ring','diamond'];
+
+// ── Simulated Patient Profiles ──────────────────────────────────────────────
+// Each profile seeds S.records, S.left, S.right, S.rts to produce
+// distinct outputs across all 5 pipeline modules.
+const PROFILES = {
+  leftNear: {
+    label:'Left Near Deficit',
+    desc:'Post-stroke patient shows consistent under-response in left near field. Slow RT, high miss rate near-left.',
+    left:3, right:11,
+    rts:[2100,1950,2300,870,920,830,880,950,810,870,860,880,890,850],
+    records:[
+      {x:.22,y:.28,side:'left',depth:'NEAR FIELD',shape:'circle',rt:2100},
+      {x:.18,y:.32,side:'left',depth:'NEAR FIELD',shape:'triangle',rt:1950},
+      {x:.25,y:.26,side:'left',depth:'NEAR FIELD',shape:'diamond',rt:2300},
+      {x:.65,y:.30,side:'right',depth:'NEAR FIELD',shape:'circle',rt:870},
+      {x:.70,y:.28,side:'right',depth:'NEAR FIELD',shape:'ring',rt:920},
+      {x:.68,y:.55,side:'right',depth:'MID FIELD',shape:'triangle',rt:830},
+      {x:.72,y:.58,side:'right',depth:'MID FIELD',shape:'circle',rt:880},
+      {x:.66,y:.60,side:'right',depth:'MID FIELD',shape:'diamond',rt:950},
+      {x:.75,y:.72,side:'right',depth:'FAR FIELD',shape:'circle',rt:810},
+      {x:.62,y:.70,side:'right',depth:'FAR FIELD',shape:'ring',rt:870},
+      {x:.67,y:.74,side:'right',depth:'FAR FIELD',shape:'triangle',rt:860},
+      {x:.20,y:.65,side:'left',depth:'FAR FIELD',shape:'circle',rt:880},
+      {x:.28,y:.60,side:'left',depth:'MID FIELD',shape:'ring',rt:890},
+      {x:.25,y:.68,side:'left',depth:'FAR FIELD',shape:'diamond',rt:850},
+    ]
+  },
+  leftFar: {
+    label:'Left Far Deficit',
+    desc:'Peripheral left field neglect. Near-field responses intact; far-left consistently slow or missed.',
+    left:5, right:10,
+    rts:[1800,1650,1900,860,840,900,870,820,860,900,870,840,1750,1820,1680],
+    records:[
+      {x:.65,y:.28,side:'right',depth:'NEAR FIELD',shape:'circle',rt:860},
+      {x:.70,y:.32,side:'right',depth:'NEAR FIELD',shape:'triangle',rt:840},
+      {x:.68,y:.55,side:'right',depth:'MID FIELD',shape:'diamond',rt:900},
+      {x:.72,y:.58,side:'right',depth:'MID FIELD',shape:'circle',rt:870},
+      {x:.22,y:.30,side:'left',depth:'NEAR FIELD',shape:'ring',rt:830},
+      {x:.25,y:.28,side:'left',depth:'NEAR FIELD',shape:'circle',rt:820},
+      {x:.66,y:.70,side:'right',depth:'FAR FIELD',shape:'triangle',rt:860},
+      {x:.74,y:.74,side:'right',depth:'FAR FIELD',shape:'circle',rt:900},
+      {x:.68,y:.72,side:'right',depth:'FAR FIELD',shape:'diamond',rt:870},
+      {x:.20,y:.72,side:'left',depth:'FAR FIELD',shape:'circle',rt:1800},
+      {x:.16,y:.75,side:'left',depth:'FAR FIELD',shape:'ring',rt:1650},
+      {x:.18,y:.70,side:'left',depth:'FAR FIELD',shape:'triangle',rt:1900},
+      {x:.24,y:.55,side:'left',depth:'MID FIELD',shape:'circle',rt:840},
+      {x:.19,y:.60,side:'left',depth:'MID FIELD',shape:'diamond',rt:1750},
+      {x:.22,y:.58,side:'left',depth:'MID FIELD',shape:'ring',rt:1820},
+    ]
+  },
+  rightNear: {
+    label:'Right Near Deficit',
+    desc:'Right near-field under-response. Common in left hemisphere lesion affecting right hemispace.',
+    left:11, right:3,
+    rts:[850,870,900,860,880,840,870,910,830,860,2200,2050,2350],
+    records:[
+      {x:.22,y:.28,side:'left',depth:'NEAR FIELD',shape:'circle',rt:850},
+      {x:.18,y:.30,side:'left',depth:'NEAR FIELD',shape:'triangle',rt:870},
+      {x:.25,y:.26,side:'left',depth:'NEAR FIELD',shape:'diamond',rt:900},
+      {x:.20,y:.55,side:'left',depth:'MID FIELD',shape:'ring',rt:860},
+      {x:.24,y:.58,side:'left',depth:'MID FIELD',shape:'circle',rt:880},
+      {x:.18,y:.60,side:'left',depth:'MID FIELD',shape:'triangle',rt:840},
+      {x:.22,y:.72,side:'left',depth:'FAR FIELD',shape:'diamond',rt:870},
+      {x:.16,y:.70,side:'left',depth:'FAR FIELD',shape:'circle',rt:910},
+      {x:.25,y:.74,side:'left',depth:'FAR FIELD',shape:'ring',rt:830},
+      {x:.68,y:.55,side:'right',depth:'MID FIELD',shape:'circle',rt:860},
+      {x:.66,y:.28,side:'right',depth:'NEAR FIELD',shape:'ring',rt:2200},
+      {x:.72,y:.26,side:'right',depth:'NEAR FIELD',shape:'circle',rt:2050},
+      {x:.70,y:.32,side:'right',depth:'NEAR FIELD',shape:'triangle',rt:2350},
+    ]
+  },
+  rightFar: {
+    label:'Right Far Deficit',
+    desc:'Right peripheral vision loss. Far-right targets consistently slow; near-right responses intact.',
+    left:9, right:5,
+    rts:[860,870,840,880,900,860,870,840,1750,870,860,1900,1680,850],
+    records:[
+      {x:.22,y:.28,side:'left',depth:'NEAR FIELD',shape:'circle',rt:860},
+      {x:.18,y:.30,side:'left',depth:'NEAR FIELD',shape:'triangle',rt:870},
+      {x:.22,y:.55,side:'left',depth:'MID FIELD',shape:'diamond',rt:840},
+      {x:.20,y:.58,side:'left',depth:'MID FIELD',shape:'circle',rt:880},
+      {x:.18,y:.70,side:'left',depth:'FAR FIELD',shape:'ring',rt:900},
+      {x:.25,y:.72,side:'left',depth:'FAR FIELD',shape:'triangle',rt:860},
+      {x:.22,y:.74,side:'left',depth:'FAR FIELD',shape:'circle',rt:870},
+      {x:.65,y:.28,side:'right',depth:'NEAR FIELD',shape:'ring',rt:840},
+      {x:.70,y:.30,side:'right',depth:'NEAR FIELD',shape:'circle',rt:1750},
+      {x:.68,y:.55,side:'right',depth:'MID FIELD',shape:'triangle',rt:870},
+      {x:.72,y:.58,side:'right',depth:'MID FIELD',shape:'diamond',rt:860},
+      {x:.66,y:.72,side:'right',depth:'FAR FIELD',shape:'circle',rt:1900},
+      {x:.74,y:.70,side:'right',depth:'FAR FIELD',shape:'ring',rt:1680},
+      {x:.70,y:.74,side:'right',depth:'FAR FIELD',shape:'triangle',rt:850},
+    ]
+  },
+  severeLeft: {
+    label:'Severe Left Neglect',
+    desc:'Classic hemispatial neglect post right-MCA stroke. Almost total left-field extinction across all depths.',
+    left:1, right:14,
+    rts:[3800,820,850,830,870,840,860,870,840,830,860,870,850,840,860],
+    records:[
+      {x:.18,y:.30,side:'left',depth:'NEAR FIELD',shape:'circle',rt:3800},
+      {x:.65,y:.28,side:'right',depth:'NEAR FIELD',shape:'ring',rt:820},
+      {x:.70,y:.30,side:'right',depth:'NEAR FIELD',shape:'triangle',rt:850},
+      {x:.68,y:.26,side:'right',depth:'NEAR FIELD',shape:'circle',rt:830},
+      {x:.66,y:.32,side:'right',depth:'NEAR FIELD',shape:'diamond',rt:870},
+      {x:.70,y:.55,side:'right',depth:'MID FIELD',shape:'circle',rt:840},
+      {x:.66,y:.58,side:'right',depth:'MID FIELD',shape:'ring',rt:860},
+      {x:.72,y:.60,side:'right',depth:'MID FIELD',shape:'triangle',rt:870},
+      {x:.68,y:.56,side:'right',depth:'MID FIELD',shape:'diamond',rt:840},
+      {x:.65,y:.54,side:'right',depth:'MID FIELD',shape:'circle',rt:830},
+      {x:.70,y:.70,side:'right',depth:'FAR FIELD',shape:'ring',rt:860},
+      {x:.66,y:.72,side:'right',depth:'FAR FIELD',shape:'triangle',rt:870},
+      {x:.74,y:.74,side:'right',depth:'FAR FIELD',shape:'circle',rt:850},
+      {x:.68,y:.76,side:'right',depth:'FAR FIELD',shape:'diamond',rt:840},
+      {x:.72,y:.70,side:'right',depth:'FAR FIELD',shape:'ring',rt:860},
+    ]
+  },
+  severeRight: {
+    label:'Severe Right Neglect',
+    desc:'Right hemispatial neglect. Left hemisphere lesion with near-total right-field extinction.',
+    left:14, right:1,
+    rts:[820,850,830,870,840,860,870,840,830,860,870,850,840,860,3900],
+    records:[
+      {x:.22,y:.28,side:'left',depth:'NEAR FIELD',shape:'circle',rt:820},
+      {x:.18,y:.30,side:'left',depth:'NEAR FIELD',shape:'ring',rt:850},
+      {x:.25,y:.26,side:'left',depth:'NEAR FIELD',shape:'triangle',rt:830},
+      {x:.20,y:.32,side:'left',depth:'NEAR FIELD',shape:'diamond',rt:870},
+      {x:.22,y:.55,side:'left',depth:'MID FIELD',shape:'circle',rt:840},
+      {x:.18,y:.58,side:'left',depth:'MID FIELD',shape:'ring',rt:860},
+      {x:.25,y:.60,side:'left',depth:'MID FIELD',shape:'triangle',rt:870},
+      {x:.20,y:.56,side:'left',depth:'MID FIELD',shape:'diamond',rt:840},
+      {x:.24,y:.54,side:'left',depth:'MID FIELD',shape:'circle',rt:830},
+      {x:.18,y:.70,side:'left',depth:'FAR FIELD',shape:'ring',rt:860},
+      {x:.22,y:.72,side:'left',depth:'FAR FIELD',shape:'triangle',rt:870},
+      {x:.25,y:.74,side:'left',depth:'FAR FIELD',shape:'circle',rt:850},
+      {x:.20,y:.76,side:'left',depth:'FAR FIELD',shape:'diamond',rt:840},
+      {x:.18,y:.70,side:'left',depth:'FAR FIELD',shape:'ring',rt:860},
+      {x:.72,y:.30,side:'right',depth:'NEAR FIELD',shape:'circle',rt:3900},
+    ]
+  },
+  peripheral: {
+    label:'Peripheral Loss Pattern',
+    desc:'Bilateral peripheral deficit — both far-left and far-right zones show degraded response. Central vision preserved.',
+    left:7, right:7,
+    rts:[870,860,1900,840,1850,860,870,840,860,1780,850,870,1920,840,860],
+    records:[
+      {x:.22,y:.28,side:'left',depth:'NEAR FIELD',shape:'circle',rt:870},
+      {x:.65,y:.28,side:'right',depth:'NEAR FIELD',shape:'ring',rt:860},
+      {x:.20,y:.72,side:'left',depth:'FAR FIELD',shape:'triangle',rt:1900},
+      {x:.25,y:.55,side:'left',depth:'MID FIELD',shape:'diamond',rt:840},
+      {x:.72,y:.70,side:'right',depth:'FAR FIELD',shape:'circle',rt:1850},
+      {x:.68,y:.56,side:'right',depth:'MID FIELD',shape:'ring',rt:860},
+      {x:.20,y:.58,side:'left',depth:'MID FIELD',shape:'triangle',rt:870},
+      {x:.70,y:.58,side:'right',depth:'MID FIELD',shape:'diamond',rt:840},
+      {x:.22,y:.30,side:'left',depth:'NEAR FIELD',shape:'circle',rt:860},
+      {x:.66,y:.74,side:'right',depth:'FAR FIELD',shape:'ring',rt:1780},
+      {x:.18,y:.70,side:'left',depth:'FAR FIELD',shape:'triangle',rt:850},
+      {x:.70,y:.30,side:'right',depth:'NEAR FIELD',shape:'circle',rt:870},
+      {x:.24,y:.74,side:'left',depth:'FAR FIELD',shape:'diamond',rt:1920},
+      {x:.68,y:.26,side:'right',depth:'NEAR FIELD',shape:'ring',rt:840},
+      {x:.22,y:.56,side:'left',depth:'MID FIELD',shape:'circle',rt:860},
+    ]
+  },
+  balanced: {
+    label:'Balanced Attention',
+    desc:'Healthy attention pattern across all zones. Used as a control baseline — pipeline should show low risk and symmetric rehab prescription.',
+    left:8, right:8,
+    rts:[820,840,860,830,870,850,840,860,830,850,870,840,860,830,840,860],
+    records:[
+      {x:.22,y:.28,side:'left',depth:'NEAR FIELD',shape:'circle',rt:820},
+      {x:.65,y:.28,side:'right',depth:'NEAR FIELD',shape:'ring',rt:840},
+      {x:.20,y:.56,side:'left',depth:'MID FIELD',shape:'triangle',rt:860},
+      {x:.68,y:.55,side:'right',depth:'MID FIELD',shape:'diamond',rt:830},
+      {x:.18,y:.72,side:'left',depth:'FAR FIELD',shape:'circle',rt:870},
+      {x:.72,y:.70,side:'right',depth:'FAR FIELD',shape:'ring',rt:850},
+      {x:.25,y:.30,side:'left',depth:'NEAR FIELD',shape:'triangle',rt:840},
+      {x:.70,y:.30,side:'right',depth:'NEAR FIELD',shape:'circle',rt:860},
+      {x:.22,y:.60,side:'left',depth:'MID FIELD',shape:'diamond',rt:830},
+      {x:.66,y:.58,side:'right',depth:'MID FIELD',shape:'circle',rt:850},
+      {x:.24,y:.74,side:'left',depth:'FAR FIELD',shape:'ring',rt:870},
+      {x:.68,y:.72,side:'right',depth:'FAR FIELD',shape:'triangle',rt:840},
+      {x:.20,y:.26,side:'left',depth:'NEAR FIELD',shape:'diamond',rt:860},
+      {x:.74,y:.26,side:'right',depth:'NEAR FIELD',shape:'circle',rt:830},
+      {x:.18,y:.58,side:'left',depth:'MID FIELD',shape:'ring',rt:840},
+      {x:.70,y:.56,side:'right',depth:'MID FIELD',shape:'triangle',rt:860},
+    ]
+  }
+};
+
+function loadProfile(key) {
+  if(!key){
+    // Clear to live mode
+    reset();
+    $('#profileBadge').style.display='none';
+    log('Switched to live assessment mode. Press Start to begin.');
+    return;
+  }
+  const p = PROFILES[key];
+  if(!p) return;
+  // Fix any malformed records (severeLeft had a copy error)
+  const clean = p.records.filter(r=>r.side && typeof r.y === 'number');
+  S.records = clean;
+  S.left = p.left;
+  S.right = p.right;
+  S.rts = p.rts.slice();
+  S.responses = clean.length;
+  S.running = false;
+  S.paused = false;
+  S.target = null;
+  $('#profileBadge').style.display='block';
+  $('#respVal').textContent = S.responses;
+  updateMetrics();
+  log('Profile loaded: '+p.label+' — '+p.desc);
+  status('Profile: '+p.label);
+  // Auto-switch to Attention Map so judges see the pipeline fire immediately
+  setMode('module2');
+}
+
+$('#profileSelect').onchange = e => loadProfile(e.target.value);
+// ─────────────────────────────────────────────────────────────────────────────
+
+const depths=[{name:'NEAR FIELD',scale:1.15},{name:'MID FIELD',scale:.92},{name:'FAR FIELD',scale:.72}];
+const infoText={
+ assess:['Baseline Assessment','Measures baseline spatial attention using reach-and-release clinical probes.'],
+ rehab:['Rehabilitation','Live adaptive training mode: stimuli are weighted toward the detected weak visual-field zone.'],
+ module2:['Spatial Attention Mapping','Converts responses into bias, reaction-time heatmaps, coverage, and the weakest zone.'],
+ module3:['Retinotopic Projection','Projects the behavioral visual-field deficit into contralateral V1/V2/V3 cortical targets.'],
+ wavefront:['Skull-Aware Planning','Transforms the cortical target into simulated skull phase correction and focal error.'],
+ module5:['Targeted Therapy','Summarizes the personalized stimulus distribution and rehab prescription derived from the deficit map.'],
+ safety:['Safety + Regulatory Framing','Simulation only. PHOSPHERE does not diagnose disease and emits no ultrasound.'],
+ report:['Clinical Report','Summarizes assessment, mapping, projection, planning, rehabilitation, and exportable results.']
+};
+function resize(){const r=vp.getBoundingClientRect();can.width=Math.floor(r.width);can.height=Math.floor(r.height);S.w=can.width;S.h=can.height;} new ResizeObserver(resize).observe(vp); resize();
+function log(m){const d=document.createElement('div');d.textContent='> '+m;$('#log').prepend(d);while($('#log').children.length>18)$('#log').lastChild.remove();}
+function status(m){$('#topStatus').textContent=m}
+function setMode(mode){S.mode=mode;if(S.scroll[mode]!==undefined)S.scroll[mode]=0;$$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));$('#app').classList.toggle('hideAssess',mode!=='assess');if(mode!=='assess' || !S.running)$('#prompt').style.display='none';if(mode==='assess'&&!S.running)showInfo(mode);else $('#info').classList.add('hidden');status(infoText[mode][0]);log('Mode selected: '+infoText[mode][0]);}
+function showInfo(mode){$('#info h2').textContent=infoText[mode][0];$('#info p').textContent=infoText[mode][1];$('#info').classList.remove('hidden');}
+$('#closeInfo').onclick=()=>$('#info').classList.add('hidden');
+
+function clear(){ctx.clearRect(0,0,S.w,S.h)}
+function bg(){ctx.fillStyle='rgba(255,248,239,.9)';ctx.fillRect(0,0,S.w,S.h)}
+function textCenter(txt,y,size=20,color='#754a31'){ctx.fillStyle=color;ctx.font=`bold ${size}px Arial`;ctx.textAlign='center';ctx.fillText(txt,S.w/2,y)}
+function rounded(x,y,w,h,r,fill='#fff8ef',stroke='rgba(215,196,173,.8)'){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.stroke();}
+function wrap(txt,x,y,maxW,lh=16,color='#806d60',size=12){ctx.fillStyle=color;ctx.font=`${size}px Arial`;ctx.textAlign='left';let words=txt.split(' '),line='';for(let word of words){let test=line+word+' ';if(ctx.measureText(test).width>maxW && line){ctx.fillText(line,x,y);line=word+' ';y+=lh;}else line=test;}ctx.fillText(line,x,y);return y;}
+function drawScroll(key){let max=S.max[key]||0;if(max<=0)return;let x=S.w-10,y=82,h=S.h-154;ctx.save();ctx.globalAlpha=.28;ctx.fillStyle='rgba(215,196,173,.45)';ctx.fillRect(x,y,4,h);let th=Math.max(36,h*(S.h/(S.h+max))),ty=y+(h-th)*(S.scroll[key]/max);ctx.fillStyle='rgba(123,77,49,.55)';ctx.fillRect(x,ty,4,th);ctx.restore();}
+function drawBrain(nx=0,ny=0){let w=brain.width,h=brain.height;bctx.clearRect(0,0,w,h);bctx.fillStyle='#fffaf2';bctx.fillRect(0,0,w,h);bctx.strokeStyle='rgba(111,138,104,.25)';bctx.lineWidth=2;for(let i=0;i<9;i++){bctx.beginPath();bctx.ellipse(w*.56,h*.52,16+i*11,6+i*7,0,0,7);bctx.stroke();}bctx.fillStyle='rgba(212,168,76,.22)';bctx.fillRect(w*.38,18,14,h-36);bctx.strokeStyle='rgba(90,132,146,.62)';bctx.beginPath();bctx.moveTo(25,h*.68);bctx.quadraticCurveTo(w*.35,h*.38,w*.56+nx*w*.22,h*.52+ny*h*.24);bctx.stroke();bctx.fillStyle='#c85d76';bctx.shadowColor='#c85d76';bctx.shadowBlur=10;bctx.beginPath();bctx.arc(w*.56+nx*w*.22,h*.52+ny*h*.24,6,0,7);bctx.fill();bctx.shadowBlur=0;} drawBrain();
+
+function reset(){S.target=null;S.responses=0;S.left=0;S.right=0;S.rts=[];S.records=[];S.grabbed=false;$('#respVal').textContent='0';updateMetrics();drawBrain();log('Assessment reset.');}
+function computeRisk(){if(S.responses<4)return 0;let asym=Math.abs(S.left-S.right)/Math.max(1,S.responses);let mean=S.rts.reduce((a,b)=>a+b,0)/S.rts.length;let slow=Math.min(1,Math.max(0,(mean-1200)/3500));return Math.round(asym*70+slow*30);}
+function biasLabel(){if(S.responses<4)return 'collect more'; if(S.left<S.right)return 'left under-response'; if(S.right<S.left)return 'right under-response'; return 'balanced';}
+function updateMetrics(){let mean=S.rts.length?Math.round(S.rts.reduce((a,b)=>a+b,0)/S.rts.length):'—';$('#lrVal').textContent=`${S.left} / ${S.right}`;$('#meanVal').textContent=`${mean} ms`;$('#biasVal').textContent=biasLabel();$('#biasBar').style.width=Math.min(95,Math.max(12,50+(S.right-S.left)*8))+'%';$('#probeVal').textContent=S.target?S.target.shape.toUpperCase():'—';$('#depthVal').textContent=S.target?S.target.depth.name:'—';$('#respVal').textContent=S.responses;}
+
+// ── Rich Planning Engine ──────────────────────────────────────────────────────
+// Returns a full clinical picture that changes substantially across profiles.
+function fullPlanning(){
+  const risk = computeRisk();
+  const wz = weakZone();
+  const z = coverage();
+
+  // Which side is worse
+  const targetSide = S.left < S.right ? 'left' : S.right < S.left ? 'right' : wz.side;
+  const contralHemi = targetSide === 'left' ? 'RIGHT' : 'LEFT';
+
+  // Depth drives eccentricity and V-area
+  const isNear = wz.depth.includes('NEAR');
+  const isFar  = wz.depth.includes('FAR');
+  const isMid  = !isNear && !isFar;
+
+  // Retinotopic specifics
+  const eccentricity = isNear ? '2–5°' : isMid ? '8–14°' : '18–28°';
+  const vArea        = isNear ? 'V1 (central foveal)' : isMid ? 'V1/V2 parafoveal' : 'V2/V3 peripheral';
+  const brodmann     = isNear ? 'BA17 (primary visual)' : isMid ? 'BA17/18 border' : 'BA18/19 (extrastriate)';
+  const mniX = contralHemi==='RIGHT' ? (isNear?18:isMid?24:30) : (isNear?-18:isMid?-24:-30);
+  const mniY = isNear ? -92 : isMid ? -86 : -76;
+  const mniZ = isNear ? -4  : isMid ?   2 :  10;
+  const mniStr = `X:${mniX} Y:${mniY} Z:${mniZ}`;
+
+  // Attentional network (the actual therapeutic target)
+  const attnNet   = contralHemi==='RIGHT'
+    ? (isFar ? 'R IPS / V5-MT' : 'R IPS / TPJ')
+    : (isFar ? 'L IPS / V5-MT' : 'L IPS / TPJ');
+  const attnMNI   = contralHemi==='RIGHT'
+    ? (isFar?'X:28 Y:-64 Z:46':'X:40 Y:-56 Z:52')
+    : (isFar?'X:-28 Y:-64 Z:46':'X:-40 Y:-56 Z:52');
+  const stim      = isFar ? '1.0 MHz / 40 W/cm²' : '0.5 MHz / 25 W/cm²';
+
+  // Skull-aware planning — these now range widely across profiles
+  const asymFactor = Math.abs(S.left - S.right) / Math.max(1, S.responses);
+  const meanRt     = S.rts.length ? S.rts.reduce((a,b)=>a+b,0)/S.rts.length : 900;
+  const depthScale = isNear ? 0.72 : isMid ? 1.0 : 1.38;  // deeper target = more phase
+  const sideOffset = Math.abs(mniX) / 30;                  // lateral offset adds phase
+
+  const phase    = (0.52 + (S.density-1.30)*1.10 + depthScale*0.38 + sideOffset*0.44 + asymFactor*0.28).toFixed(2);
+  const focal    = (0.18 + depthScale*0.22 + sideOffset*0.18 + (S.density-1.30)*0.14).toFixed(1);
+  const conf     = Math.max(54, Math.min(96, Math.round(93 - risk*0.22 - (S.density-1.74)*14 - depthScale*4)));
+  const vec      = [
+    (mniX/30 * 0.62).toFixed(2),
+    (mniY/-92 * -0.44).toFixed(2),
+    (depthScale * 0.68 + (S.density-1.30)*0.22).toFixed(2)
+  ];
+  const freqHz   = isNear ? '440 Hz' : isMid ? '660 Hz' : '880 Hz';  // cue pitch tracks depth
+
+  // Severity
+  const severity = risk>=72?'SEVERE':risk>=50?'HIGH':risk>=30?'MODERATE':S.responses<4?'INSUFFICIENT DATA':'LOW';
+
+  // Rehab weighting — more asymmetric profiles get higher weighting
+  const targetPct = S.responses<4 ? 70 : Math.min(90, Math.round(60 + asymFactor*40 + (meanRt>1500?8:0)));
+  const controlPct = 100 - targetPct;
+
+  // Sessions estimate based on severity
+  const sessions = risk>=72?'12–16':risk>=50?'8–12':risk>=30?'4–8':'2–4';
+
+  // Confidence interval for report
+  const ci = risk>=72?'±12%':risk>=50?'±9%':risk>=30?'±7%':'±5%';
+
+  return {
+    risk, wz, z, targetSide, contralHemi,
+    isNear, isMid, isFar,
+    eccentricity, vArea, brodmann, mniStr, mniX, mniY, mniZ,
+    attnNet, attnMNI, stim, freqHz,
+    phase, focal, conf, vec,
+    severity, targetPct, controlPct, sessions, ci,
+    hemi: contralHemi+' HEMISPHERE',
+    focus: contralHemi==='RIGHT'?'right posterior parietal / dorsal attention network':'left posterior parietal / dorsal attention network',
+  };
+}
+// Keep old name working for backward compat
+function planningSummary(){const p=fullPlanning();return {risk:p.risk,wz:p.wz,targetSide:p.targetSide,hemi:p.hemi,severity:p.severity,focus:p.focus};}
+// ─────────────────────────────────────────────────────────────────────────────
+function updateTransform(){if(!S.target){['roomVal','angleVal','retinoVal','mniVal','cueVal','phaseVal','vectorVal','focalVal','legRoom','legRetino','legTarget','legSkull'].forEach(id=>$('#'+id).textContent='—');return;}let t=S.target,nx=(t.x-.5)*2,ny=(t.y-.5)*2;let ret=Math.abs(nx)>.55?'V2/V3 peripheral':'V1/V2 parafoveal';let mni=`X:${(nx*18).toFixed(1)} Y:${(-91+Math.abs(nx)*4).toFixed(1)} Z:${(-ny*12).toFixed(1)}`;let phase=(.72+(S.density-1.3)*.9+Math.abs(nx)*.25).toFixed(2);let vector=`[${(nx*.45).toFixed(2)}, ${(-ny*.42).toFixed(2)}, ${(t.depth.scale*.75).toFixed(2)}]`;let focal=(.25+Math.abs(nx)*.35+Math.abs(ny)*.12).toFixed(1);$('#roomVal').textContent=`${t.side} visual field`;$('#angleVal').textContent=`${(nx*38).toFixed(1)}°, ${(-ny*28).toFixed(1)}°`;$('#retinoVal').textContent=ret;$('#mniVal').textContent=mni;$('#cueVal').textContent='440 Hz cue';$('#phaseVal').textContent=`+${phase} rad`;$('#vectorVal').textContent=vector;$('#focalVal').textContent=focal+' mm';$('#legRoom').textContent=t.side+' field';$('#legRetino').textContent=ret;$('#legTarget').textContent=mni;$('#legSkull').textContent='+'+phase+' rad';drawBrain(nx,ny);}
+function spawn(){let side=Math.random()<.52?'right':'left',depth=depths[Math.floor(Math.random()*3)],shape=shapes[Math.floor(Math.random()*shapes.length)];let x=side==='left'?(.18+Math.random()*.25):(.58+Math.random()*.27),y=.25+Math.random()*.45;S.target={side,depth,shape,x,y,born:performance.now()};S.grabbed=false;updateMetrics();updateTransform();log(`Attention probe deployed: ${shape.toUpperCase()} in ${side.toUpperCase()} visual field, ${depth.name}.`);}
+function drawProbe(){if(!S.target)return;let t=S.target,x=t.x*S.w,y=t.y*S.h,s=36*t.depth.scale;ctx.save();ctx.strokeStyle='#d4a84c';ctx.lineWidth=2;ctx.setLineDash([6,6]);ctx.beginPath();ctx.arc(x,y,s*1.25,0,7);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='rgba(154,106,71,.56)';ctx.strokeStyle='rgba(255,248,239,.95)';ctx.lineWidth=3;ctx.shadowColor='rgba(123,77,49,.35)';ctx.shadowBlur=12;ctx.beginPath();if(t.shape==='circle'){ctx.arc(x,y,s*.72,0,7)}else if(t.shape==='ring'){ctx.arc(x,y,s*.72,0,7)}else if(t.shape==='triangle'){ctx.moveTo(x,y-s*.78);ctx.lineTo(x+s*.72,y+s*.54);ctx.lineTo(x-s*.72,y+s*.54);ctx.closePath()}else{ctx.moveTo(x,y-s*.8);ctx.lineTo(x+s*.68,y);ctx.lineTo(x,y+s*.8);ctx.lineTo(x-s*.68,y);ctx.closePath()}if(t.shape!=='ring')ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#9b6b49';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText(t.depth.name,x,y+s*1.55);ctx.restore();}
+function classify(lm){if(!lm)return'none';let folded=0;[[8,6],[12,10],[16,14],[20,18]].forEach(([tip,pip])=>{if(lm[tip].y>lm[pip].y)folded++});return folded>=3?'closed':'open'}
+function handLabel(){let el=$('#handLabel');if((S.mode!=='assess' && S.mode!=='rehab' && S.mode!=='module5')||S.handState==='none'){el.style.display='none';return;}el.style.display='block';el.textContent=S.handState==='closed'?'CLOSED FIST: HOLD':'OPEN HAND: REACH';}
+function interact(){if(!S.running||S.paused||!S.target||S.handState==='none')return;let dx=S.handX-S.target.x,dy=S.handY-S.target.y,near=Math.hypot(dx,dy)<.15*S.target.depth.scale;if(near&&S.handState==='closed'&&!S.grabbed){S.grabbed=true;$('#prompt').textContent='Probe held — open hand to release into dataset';log('Closed-fist hold detected. Probe attached.');}if(S.grabbed&&S.handState==='open'){let rt=Math.round(performance.now()-S.target.born);S.rts.push(rt);S.responses++;if(S.target.side==='left')S.left++;else S.right++;S.records.push({x:S.target.x,y:S.target.y,side:S.target.side,depth:S.target.depth.name,shape:S.target.shape,rt});updateMetrics();log(`Response recorded: ${S.target.side} field, ${rt} ms, ${S.target.depth.name}.`);if(S.mode==='module5')rehabSpawn(); else spawn();}}
+
+function drawAssess(){clear();if(S.running&&!S.paused){drawProbe();interact();}else if(S.target)drawProbe();$('#prompt').style.display='block';$('#counter').style.display=S.mode==='assess'?'block':'none';handLabel();}
+function coverage(){let z={leftNear:0,leftMid:0,leftFar:0,rightNear:0,rightMid:0,rightFar:0};S.records.forEach(r=>{let side=r.side==='left'?'left':'right',dep=r.depth.includes('NEAR')?'Near':r.depth.includes('FAR')?'Far':'Mid';z[side+dep]++});return z;}
+function weakZone(){let z=coverage(),entries=Object.entries(z);if(!entries.length)return {key:'leftFar',side:'left',depth:'FAR FIELD',label:'LEFT FAR FIELD',count:0};let sorted=entries.sort((a,b)=>a[1]-b[1]);let key=sorted[0][0],side=key.startsWith('left')?'left':'right',depth=key.includes('Near')?'NEAR FIELD':key.includes('Far')?'FAR FIELD':'MID FIELD';return {key,side,depth,label:(side+' '+depth).toUpperCase(),count:sorted[0][1]};}
+function planningSummary(){let risk=computeRisk(),wz=weakZone(),targetSide=S.left<S.right?'left':S.right<S.left?'right':wz.side,hemi=targetSide==='left'?'RIGHT PARIETAL NETWORK':'LEFT PARIETAL NETWORK',severity=risk>=65?'HIGH':risk>=35?'MODERATE':S.responses<4?'INSUFFICIENT DATA':'LOW';let focus=targetSide==='left'?'right posterior parietal / dorsal attention network':'left posterior parietal / dorsal attention network';return {risk,wz,targetSide,hemi,severity,focus};}
+function rehabSpawn(){let ps=planningSummary(),side=Math.random()<.8?ps.wz.side:(ps.wz.side==='left'?'right':'left'),depth=depths.find(d=>d.name===ps.wz.depth)||depths[1],shape=shapes[Math.floor(Math.random()*shapes.length)];let x=side==='left'?(.14+Math.random()*.25):(.61+Math.random()*.25),y=depth.name.includes('NEAR')?(.24+Math.random()*.17):depth.name.includes('MID')?(.40+Math.random()*.18):(.58+Math.random()*.16);S.target={side,depth,shape,x,y,born:performance.now(),rehab:true};S.grabbed=false;updateMetrics();updateTransform();log(`Adaptive therapy probe: ${shape.toUpperCase()} weighted toward ${ps.wz.label}.`);}
+function drawRadar(cx,cy,r,z){let vals=[z.leftNear,z.leftMid,z.leftFar,z.rightFar,z.rightMid,z.rightNear],labels=['L Near','L Mid','L Far','R Far','R Mid','R Near'],max=Math.max(1,...vals);ctx.save();ctx.textAlign='center';ctx.font='bold 9px Arial';for(let ring=1;ring<=3;ring++){ctx.beginPath();for(let i=0;i<6;i++){let a=-Math.PI/2+i*Math.PI*2/6,rr=r*ring/3,x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.closePath();ctx.strokeStyle='rgba(123,77,49,.16)';ctx.stroke();}ctx.beginPath();for(let i=0;i<6;i++){let a=-Math.PI/2+i*Math.PI*2/6,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;ctx.moveTo(cx,cy);ctx.lineTo(x,y);ctx.strokeStyle='rgba(123,77,49,.12)';ctx.stroke();ctx.fillStyle='#806d60';ctx.fillText(labels[i],cx+Math.cos(a)*(r+26),cy+Math.sin(a)*(r+16));}ctx.beginPath();vals.forEach((v,i)=>{let a=-Math.PI/2+i*Math.PI*2/6,rr=r*(v/max),x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.closePath();ctx.fillStyle='rgba(111,138,104,.24)';ctx.fill();ctx.strokeStyle='rgba(111,138,104,.72)';ctx.lineWidth=2;ctx.stroke();ctx.restore();}
+function exportReport(){let mean=S.rts.length?Math.round(S.rts.reduce((a,b)=>a+b,0)/S.rts.length):'—',z=coverage(),ps=planningSummary();let profileEl=$('#profileSelect'),profileName=profileEl.options[profileEl.selectedIndex].text;
+let txt=`PHOSPHERE Clinical Demo Report
+Generated: ${new Date().toLocaleString()}
+Patient profile: ${profileName}
+
+Clinical use: Post-stroke spatial neglect screening + rehab planning
+Responses collected: ${S.responses}
+Left / right response count: ${S.left} / ${S.right}
+Mean response time: ${mean} ms
+Spatial Neglect Risk Index: ${computeRisk()}/100
+Observed bias: ${biasLabel()}
+Rehab recommendation: ${rec()}
+
+Coverage by zone:
+Left Near: ${z.leftNear}
+Left Mid: ${z.leftMid}
+Left Far: ${z.leftFar}
+Right Near: ${z.rightNear}
+Right Mid: ${z.rightMid}
+Right Far: ${z.rightFar}
+
+Wavefront planning summary:
+Target network: ${ps.hemi}
+Priority visual zone: ${ps.wz.label}
+Bias severity: ${ps.severity}
+Simulated focus: ${ps.focus}
+Attention network target: ${ps.targetSide==='left'?'Right IPS / TPJ (dorsal attention network)':'Left IPS / TPJ (dorsal attention network)'}
+
+Simulation boundary: PHOSPHERE does not diagnose disease, emit ultrasound, or provide therapeutic treatment.
+Pipeline: Behavior → Spatial Deficit → Retinotopic Target → Skull-Aware Correction → Personalized Rehabilitation`;let blob=new Blob([txt],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='PHOSPHERE_report.txt';a.click();URL.revokeObjectURL(a.href);log('Report exported as text file.');}
+
+function rec(){if(S.responses<4)return'Collect at least 4–6 more probes before therapy recommendation.';let wz=weakZone();if(S.left<S.right)return`Prioritize LEFT visual field scanning, especially ${wz.label}.`;if(S.right<S.left)return`Prioritize RIGHT visual field scanning, especially ${wz.label}.`;return`Balanced response pattern; increase coverage in ${wz.label}.`; }
+
+function drawLiveRehab(){
+  if(S.running){
+    drawAssess();
+    let ps=planningSummary();
+    ctx.save();
+    rounded(S.w*.06,14,S.w*.88,70,14,'rgba(255,248,239,.90)');
+    ctx.textAlign='left'; ctx.font='bold 14px Arial'; ctx.fillStyle='#754a31';
+    ctx.fillText('Live Rehabilitation Mode',S.w*.09,40);
+    ctx.font='bold 12px Arial'; ctx.fillStyle='#6f8a68';
+    ctx.fillText(`Adaptive probes weighted toward ${ps.wz.label}`,S.w*.09,64);
+    ctx.textAlign='right'; ctx.fillStyle='#c85d76';
+    ctx.fillText(`Risk: ${ps.risk}/100`,S.w*.91,40);
+    ctx.fillText(`Severity: ${ps.severity}`,S.w*.91,64);
+    ctx.restore();
+    return;
+  }
+  clear(); bg();
+  let ps=planningSummary();
+  textCenter('Rehabilitation',34,22);
+  textCenter('Live adaptive training: start to bias probes toward the detected deficit zone.',58,13,'#806d60');
+  rounded(S.w*.08,92,S.w*.84,S.h-128,18,'rgba(255,248,239,.72)','rgba(215,196,173,.9)');
+  let x=S.w*.14,y=130,w=S.w*.72,h=S.h-205;
+  rounded(x,y,w,h,14,'rgba(248,237,223,.70)');
+  ctx.textAlign='left'; ctx.font='bold 12px "Courier New",monospace'; ctx.fillStyle='#754a31'; ctx.fillText('ADAPTIVE REHAB READY',x+24,y+34);
+  ctx.font='bold 12px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('TARGET ZONE',x+24,y+72);
+  ctx.font='bold 24px Arial'; ctx.fillStyle='#c85d76'; wrap(ps.wz.label,x+24,y+102,w*.42,26,'#c85d76',24);
+  ctx.font='bold 12px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('PROBE DISTRIBUTION',x+24,y+170);
+  ctx.font='bold 20px Arial'; ctx.fillStyle='#6f8a68'; ctx.fillText('80% TARGETED',x+24,y+200);
+  ctx.font='bold 20px Arial'; ctx.fillStyle='#d4a84c'; ctx.fillText('20% CONTROL',x+24,y+232);
+  let mx=x+w*.58,my=y+70,mw=w*.32,mh=160;
+  ctx.strokeStyle='rgba(123,77,49,.22)'; ctx.strokeRect(mx,my,mw,mh);
+  ctx.fillStyle='rgba(196,93,118,.12)'; ctx.fillRect(mx,my,mw/2,mh);
+  ctx.fillStyle='rgba(111,138,104,.12)'; ctx.fillRect(mx+mw/2,my,mw/2,mh);
+  ctx.beginPath(); ctx.moveTo(mx+mw/2,my); ctx.lineTo(mx+mw/2,my+mh); ctx.stroke();
+  [1,2].forEach(i=>{ctx.beginPath();ctx.moveTo(mx,my+mh*i/3);ctx.lineTo(mx+mw,my+mh*i/3);ctx.stroke();});
+  let gx=ps.wz.side==='left'?mx+mw*.28:mx+mw*.72, gy=ps.wz.depth.includes('NEAR')?my+mh*.22:ps.wz.depth.includes('MID')?my+mh*.50:my+mh*.78;
+  ctx.fillStyle='rgba(200,93,118,.25)'; ctx.beginPath(); ctx.arc(gx,gy,30,0,7); ctx.fill();
+  ctx.strokeStyle='#c85d76'; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.arc(gx,gy,24,0,7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='#c85d76'; ctx.beginPath(); ctx.arc(gx,gy,7,0,7); ctx.fill();
+  ctx.textAlign='center'; ctx.font='bold 10px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('weak zone focus',gx,gy+42);
+  ctx.textAlign='center'; ctx.font='bold 13px Arial'; ctx.fillStyle='#754a31';
+  ctx.fillText('Press Start to begin live rehab probes.',S.w/2,y+h-28);
+}
+function drawModule2(){let key='module2',scroll=S.scroll[key];S.max[key]=Math.max(0,860-S.h);clear();bg();ctx.save();ctx.translate(0,-scroll);textCenter('Spatial Attention Mapping',44,22);textCenter('Responses converted into bias, reaction-time, coverage, and rehab targeting.',68,13,'#806d60');let mx=S.w*.07,my=96,mw=S.w*.56,mh=280;ctx.strokeStyle='rgba(123,77,49,.25)';ctx.lineWidth=2;ctx.strokeRect(mx,my,mw,mh);ctx.fillStyle='rgba(196,93,118,.12)';ctx.fillRect(mx,my,mw/2,mh);ctx.fillStyle='rgba(111,138,104,.12)';ctx.fillRect(mx+mw/2,my,mw/2,mh);ctx.strokeStyle='rgba(123,77,49,.16)';ctx.beginPath();ctx.moveTo(mx+mw/2,my);ctx.lineTo(mx+mw/2,my+mh);ctx.stroke();[1,2].forEach(i=>{ctx.beginPath();ctx.moveTo(mx,my+mh*i/3);ctx.lineTo(mx+mw,my+mh*i/3);ctx.stroke()});ctx.font='bold 11px Arial';ctx.fillStyle='rgba(123,77,49,.68)';ctx.textAlign='center';ctx.fillText('LEFT FIELD',mx+mw*.25,my+18);ctx.fillText('RIGHT FIELD',mx+mw*.75,my+18);ctx.fillText('NEAR',mx+mw+24,my+mh*.17);ctx.fillText('MID',mx+mw+20,my+mh*.5);ctx.fillText('FAR',mx+mw+20,my+mh*.84);let maxRt=Math.max(2000,...S.records.map(r=>r.rt));S.records.forEach(r=>{let px=mx+r.x*mw,py=my+r.y*mh,rad=5+Math.min(15,(r.rt/maxRt)*15),alpha=.35+Math.min(.55,(r.rt/maxRt)*.55);ctx.beginPath();ctx.fillStyle=r.side==='left'?`rgba(196,93,118,${alpha})`:`rgba(111,138,104,${alpha})`;ctx.arc(px,py,rad,0,7);ctx.fill();ctx.strokeStyle='rgba(123,77,49,.28)';ctx.stroke();});if(!S.records.length){ctx.fillStyle='rgba(123,77,49,.55)';ctx.font='bold 14px Arial';ctx.fillText('No completed probes yet. Run Module 1 first.',mx+mw/2,my+mh/2)}let z=coverage();rounded(S.w*.68,96,S.w*.25,280,14);ctx.textAlign='center';ctx.fillStyle='#754a31';ctx.font='bold 14px Arial';ctx.fillText('Coverage Radar',S.w*.805,124);drawRadar(S.w*.805,240,80,z);let mean=S.rts.length?Math.round(S.rts.reduce((a,b)=>a+b,0)/S.rts.length):'—',ps=planningSummary();let py=my+mh+24;rounded(S.w*.07,py,S.w*.86,134,14);ctx.textAlign='left';ctx.font='bold 13px Arial';ctx.fillStyle='#754a31';ctx.fillText(`Left / Right Responses: ${S.left} / ${S.right}`,S.w*.10,py+28);ctx.fillText(`Mean Reaction Time: ${mean} ms`,S.w*.38,py+28);ctx.fillText(`Risk Index: ${computeRisk()}/100`,S.w*.66,py+28);ctx.fillStyle='#c85d76';ctx.fillText(`Observed Bias: ${biasLabel()}`,S.w*.10,py+58);ctx.fillText(`Priority Zone: ${ps.wz.label}`,S.w*.38,py+58);ctx.fillStyle='#6f8a68';wrap('Adaptive therapy rule: '+rec(),S.w*.10,py+90,S.w*.76,16,'#6f8a68',13);let ty=py+164;textCenter('Coverage by Visual Field Zone',ty,18);let rows=[['NEAR',z.leftNear,z.rightNear],['MID',z.leftMid,z.rightMid],['FAR',z.leftFar,z.rightFar]];rows.forEach((r,i)=>{let y=ty+18+i*46;ctx.fillStyle=i%2?'rgba(215,190,164,.14)':'rgba(255,255,255,.25)';ctx.fillRect(S.w*.10,y,S.w*.80,42);ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.fillStyle='#806d60';ctx.fillText(r[0],S.w*.13,y+26);ctx.textAlign='center';ctx.fillStyle=r[1]?'#6f8a68':'#c85d76';ctx.fillText('Left: '+r[1],S.w*.48,y+26);ctx.fillStyle=r[2]?'#6f8a68':'#c85d76';ctx.fillText('Right: '+r[2],S.w*.72,y+26)});ctx.restore();drawScroll(key);}
+
+function drawModule3(){
+let key='module3';S.scroll[key]=0;S.max[key]=0;
+clear();bg();
+const p=fullPlanning(),wz=p.wz;
+textCenter('Retinotopic Projection',34,22);
+textCenter('Behavioral deficit → contralateral cortical target → attentional network.',56,13,'#806d60');
+let margin=36,y=76,h=Math.max(320,S.h-104),x=margin,w=S.w-margin*2;
+rounded(x,y,w,h,18,'rgba(255,248,239,.80)');
+let gap=12,leftW=w*.27,midW=w*.38,rightW=w*.27;
+let lx=x+16,mx=lx+leftW+gap,rx=mx+midW+gap,top=y+16,cardH=h-32;
+// LEFT — Observed Deficit
+rounded(lx,top,leftW,cardH,14,'rgba(255,248,239,.92)');
+ctx.textAlign='left';
+ctx.font='bold 11px "Courier New",monospace';ctx.fillStyle='#754a31';ctx.fillText('OBSERVED DEFICIT',lx+14,top+22);
+ctx.font='bold 10px Arial';ctx.fillStyle='#806d60';ctx.fillText('WEAKEST ZONE',lx+14,top+46);
+ctx.font='800 14px Arial';ctx.fillStyle='#c85d76';wrap(wz.label,lx+14,top+64,leftW-28,16,'#c85d76',14);
+ctx.font='bold 10px Arial';ctx.fillStyle='#806d60';ctx.fillText('RISK INDEX',lx+14,top+106);
+let riskColor=p.risk>=65?'#c85d76':p.risk>=35?'#d4a84c':'#6f8a68';
+ctx.font='800 18px Arial';ctx.fillStyle=riskColor;ctx.fillText(p.risk+'/100',lx+14,top+128);
+ctx.font='bold 10px Arial';ctx.fillStyle='#806d60';ctx.fillText('SEVERITY',lx+14,top+158);
+ctx.font='800 13px Arial';ctx.fillStyle=riskColor;ctx.fillText(p.severity,lx+14,top+174);
+ctx.font='bold 10px Arial';ctx.fillStyle='#806d60';ctx.fillText('ECCENTRICITY',lx+14,top+208);
+ctx.font='800 14px Arial';ctx.fillStyle='#6f8a68';ctx.fillText(p.eccentricity,lx+14,top+226);
+ctx.font='bold 10px Arial';ctx.fillStyle='#806d60';ctx.fillText('VISUAL AREA',lx+14,top+260);
+ctx.font='bold 11px Arial';ctx.fillStyle='#754a31';wrap(p.vArea,lx+14,top+278,leftW-28,14,'#754a31',11);
+// MIDDLE — Retina→Cortex diagram
+rounded(mx,top,midW,cardH,14,'rgba(248,237,223,.92)');
+ctx.textAlign='center';ctx.font='bold 11px "Courier New",monospace';ctx.fillStyle='#754a31';ctx.fillText('RETINA → CORTEX ROUTE',mx+midW/2,top+22);
+let bcx=mx+midW/2,bcy=top+108;
+ctx.save();ctx.translate(bcx,bcy);
+ctx.strokeStyle='rgba(111,138,104,.22)';ctx.lineWidth=1.5;
+for(let i=0;i<7;i++){ctx.beginPath();ctx.ellipse(0,0,20+i*7,10+i*5,.08,0,7);ctx.stroke();}
+ctx.fillStyle='rgba(212,168,76,.23)';ctx.fillRect(-6,-46,12,92);
+let sm=wz.side==='left'?1:-1;
+let tx=sm*(p.isNear?34:p.isMid?50:66),ty2=p.isNear?18:p.isMid?0:-22;
+ctx.strokeStyle='#56b8c8';ctx.lineWidth=4;
+ctx.beginPath();ctx.moveTo(-sm*100,32);ctx.quadraticCurveTo(-sm*30,-5,tx,ty2);ctx.stroke();
+[['#c85d76',0,0],['#d4a84c',sm*10,-8],['#6f8a68',sm*18,-18]].forEach(a=>{ctx.fillStyle=a[0];ctx.beginPath();ctx.arc(tx+a[1],ty2+a[2],8,0,7);ctx.fill();});
+ctx.restore();
+ctx.textAlign='center';ctx.font='bold 10px Arial';ctx.fillStyle='#6f8a68';
+ctx.fillText(wz.label+' → '+p.contralHemi+' HEMISPHERE',bcx,top+192);
+ctx.font='bold 10px Arial';ctx.fillStyle='#806d60';ctx.fillText(p.vArea,bcx,top+210);
+let stepsArr=[{l:'Visual\nfield',c:'#c85d76'},{l:'Optic\ncrossing',c:'#88766a'},{l:p.vArea.split(' ')[0]+'\nV1/V2/V3',c:'#6f8a68'},{l:p.attnNet,c:'#d4a84c'}];
+let sxm=mx+22,stepY=top+cardH-78,stepW=(midW-44)/3;
+stepsArr.forEach((s,i)=>{let xx=sxm+i*stepW;ctx.fillStyle=s.c;ctx.beginPath();ctx.arc(xx,stepY,10,0,7);ctx.fill();ctx.fillStyle='white';ctx.font='bold 9px Arial';ctx.textAlign='center';ctx.fillText(i+1+'',xx,stepY+3);ctx.fillStyle=s.c;ctx.font='bold 8px Arial';s.l.split('\n').forEach((ln,li)=>ctx.fillText(ln,xx,stepY+22+li*11));if(i<3){ctx.strokeStyle='rgba(123,77,49,.22)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(xx+11,stepY);ctx.lineTo(sxm+(i+1)*stepW-11,stepY);ctx.stroke();}});
+// RIGHT — Projection Output
+rounded(rx,top,rightW,cardH,14,'rgba(255,248,239,.92)');
+ctx.textAlign='left';ctx.font='bold 11px "Courier New",monospace';ctx.fillStyle='#754a31';ctx.fillText('PROJECTION OUTPUT',rx+14,top+22);
+function rLine(label,val,color,yOff,sz){ctx.font='bold 9px Arial';ctx.fillStyle='#806d60';ctx.fillText(label,rx+14,top+yOff);ctx.font='800 '+(sz||11)+'px Arial';ctx.fillStyle=color;wrap(val,rx+14,top+yOff+14,rightW-28,12,color,sz||11);}
+rLine('HEMISPHERE',p.contralHemi+' HEMISPHERE','#6f8a68',36,11);
+rLine('BRODMANN AREA',p.brodmann,'#d4a84c',74,10);
+rLine('MNI COORDS (V1)','['+p.mniStr+']','#6f8a68',112,9);
+rLine('STIM FREQUENCY',p.stim,'#6f8a68',148,10);
+rLine('ATTN NETWORK',p.attnNet,'#d4a84c',186,11);
+rLine('ATTN MNI','['+p.attnMNI+']','#88766a',224,9);
+ctx.font='bold 8px Arial';ctx.fillStyle='#88766a';
+wrap('Perceptual path: V1/V2/V3 retinotopic. Therapeutic target: dorsal attention network (IPS/TPJ).',rx+14,top+cardH-46,rightW-28,11,'#88766a',8);
+ctx.font='800 9px Arial';ctx.fillStyle='#6f8a68';ctx.fillText('▶ READY FOR WAVEFRONT',rx+14,top+cardH-18);
+}
+
+
+function drawWavefront(){
+  let key='wavefront'; S.scroll[key]=0; S.max[key]=0; clear(); bg();
+  const p=fullPlanning(),wz=p.wz;
+  textCenter('Skull-Aware Planning',34,22);
+  textCenter('Cortical target + skull model → phase correction + focal error estimate.',58,13,'#806d60');
+  rounded(S.w*.045,82,S.w*.91,S.h-110,18,'rgba(255,248,239,.42)','rgba(215,196,173,.9)');
+  let top=106, cardH=S.h-156;
+  let x1=S.w*.07, x2=S.w*.31, x3=S.w*.72;
+  let w1=S.w*.21, w2=S.w*.39, w3=S.w*.21;
+  rounded(x1,top,w1,cardH,14,'rgba(255,248,239,.70)');
+  rounded(x2,top,w2,cardH,14,'rgba(248,237,223,.72)');
+  rounded(x3,top,w3,cardH,14,'rgba(255,248,239,.70)');
+  // LEFT input card
+  ctx.textAlign='left'; ctx.fillStyle='#754a31'; ctx.font='bold 11px "Courier New",monospace';
+  ctx.fillText('MODULE 3 INPUT',x1+16,top+26);
+  ctx.font='bold 10px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('CORTICAL TARGET',x1+16,top+52);
+  ctx.font='bold 12px Arial'; ctx.fillStyle='#6f8a68';
+  wrap(p.contralHemi+' HEMISPHERE',x1+16,top+70,w1-32,14,'#6f8a68',12);
+  ctx.font='bold 10px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('VISUAL AREA',x1+16,top+108);
+  ctx.font='bold 11px Arial'; ctx.fillStyle='#c85d76'; wrap(p.vArea,x1+16,top+124,w1-32,13,'#c85d76',11);
+  ctx.font='bold 10px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('MNI COORDS',x1+16,top+158);
+  ctx.font='bold 11px Arial'; ctx.fillStyle='#6f8a68'; ctx.fillText('['+p.mniStr+']',x1+16,top+174);
+  ctx.font='bold 10px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('ATTN NETWORK',x1+16,top+206);
+  ctx.font='bold 12px Arial'; ctx.fillStyle='#d4a84c'; ctx.fillText(p.attnNet,x1+16,top+222);
+  ctx.font='bold 10px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('SKULL DENSITY',x1+16,top+256);
+  ctx.font='bold 16px Arial'; ctx.fillStyle='#6f8a68'; ctx.fillText(S.density.toFixed(2)+' g/cm³',x1+16,top+276);
+  ctx.font='bold 9px Arial'; ctx.fillStyle='#88766a'; wrap('Adjust density slider (sidebar) to update planning live.',x1+16,top+298,w1-32,13,'#88766a',9);
+  // MIDDLE wavefront diagram
+  let wx=x2+20,wy=top+58,ww=w2-40,wh=cardH-96;
+  ctx.textAlign='center'; ctx.font='bold 11px "Courier New",monospace'; ctx.fillStyle='#754a31'; ctx.fillText('SIMULATED PHASE CORRECTION',x2+w2/2,top+38);
+  ctx.fillStyle='rgba(255,248,239,.62)'; ctx.strokeStyle='rgba(215,196,173,.7)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.roundRect(wx,wy,ww,wh,12); ctx.fill(); ctx.stroke();
+  ctx.textAlign='center'; ctx.font='bold 11px Arial'; ctx.fillStyle='#754a31'; ctx.fillText('Distorted',wx+ww*.20,wy+20); ctx.fillText('Skull lens',wx+ww*.50,wy+20); ctx.fillText('Corrected',wx+ww*.80,wy+20);
+  let skullX=wx+ww*.50;
+  // focal point position tracks BOTH side AND depth
+  let fxRatio=p.targetSide==='left'?0.72:0.88;
+  let fyRatio=p.isNear?0.35:p.isMid?0.50:0.68;
+  let focusX=wx+ww*fxRatio, focusY=wy+wh*fyRatio;
+  ctx.fillStyle='rgba(212,168,76,.25)'; ctx.fillRect(skullX-10,wy+36,20,wh-54);
+  ctx.strokeStyle='rgba(154,106,71,.35)'; ctx.lineWidth=1.5;
+  // Wave distortion amplitude scales with density and eccentricity
+  let amp=(S.density-1.25)*12 + Math.abs(p.mniX)/30*6;
+  for(let i=0;i<10;i++){
+    let yy=wy+46+i*(wh-74)/9;
+    ctx.beginPath();
+    for(let xw=wx+12;xw<skullX-12;xw+=6){ctx[xw===wx+12?'moveTo':'lineTo'](xw,yy+Math.sin(xw*.045+i)*amp)}
+    ctx.strokeStyle='rgba(154,106,71,.30)'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(skullX+12,yy); ctx.quadraticCurveTo(wx+ww*.66,(yy+focusY)/2,focusX,focusY); ctx.strokeStyle='rgba(111,138,104,.38)'; ctx.stroke();
+  }
+  ctx.shadowColor='#c85d76'; ctx.shadowBlur=10; ctx.fillStyle='#c85d76'; ctx.beginPath(); ctx.arc(focusX,focusY,8,0,7); ctx.fill(); ctx.shadowBlur=0;
+  ctx.fillStyle='rgba(111,138,104,.18)'; ctx.beginPath(); ctx.arc(focusX,focusY,22,0,7); ctx.fill();
+  ctx.font='bold 10px Arial'; ctx.fillStyle='#c85d76'; ctx.fillText(p.vArea.split(' ')[0]+' focus',focusX,focusY+34);
+  // RIGHT output card
+  ctx.textAlign='left'; ctx.fillStyle='#754a31'; ctx.font='bold 11px "Courier New",monospace'; ctx.fillText('PLANNING OUTPUT',x3+16,top+26);
+  let oy=top+52;
+  function outLine(label,val,color,sz){ctx.font='bold 9px Arial';ctx.fillStyle='#806d60';ctx.fillText(label,x3+16,oy);ctx.font='bold '+(sz||14)+'px Arial';ctx.fillStyle=color;ctx.fillText(String(val),x3+16,oy+18);oy+=46;}
+  outLine('PHASE DELAY','+'+p.phase+' rad','#6f8a68',14);
+  ctx.font='bold 9px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('CORRECTION VECTOR',x3+16,oy);
+  ctx.font='bold 10px Arial'; ctx.fillStyle='#6f8a68'; wrap('['+p.vec.join(', ')+']',x3+16,oy+14,w3-32,12,'#6f8a68',10); oy+=44;
+  outLine('FOCAL ERROR',p.focal+' mm','#c85d76',14);
+  outLine('CONFIDENCE',p.conf+'%','#d4a84c',18);
+  outLine('STIM PARAMS',p.stim,'#6f8a68',10);
+  ctx.font='bold 8px Arial'; ctx.fillStyle='#88766a'; wrap('Simulation only — no ultrasound output, no diagnosis, no treatment.',x3+16,top+cardH-30,w3-32,11,'#88766a',8);
+}
+
+function drawRehab(){
+  if(S.mode==='module5' && S.running){ drawAssess(); return; }
+  let key='module5'; S.scroll[key]=0; S.max[key]=0; clear(); bg();
+  const p=fullPlanning(),wz=p.wz,z=p.z;
+  let success=S.responses?Math.max(35,Math.min(92,Math.round(100-(p.risk*.55)-Math.abs(S.left-S.right)*3))):'—';
+  textCenter('Targeted Therapy',34,22);
+  textCenter('Personalized stimulus prescription derived from deficit profile.',58,13,'#806d60');
+  rounded(S.w*.045,82,S.w*.91,S.h-110,18,'rgba(255,248,239,.42)','rgba(215,196,173,.9)');
+  let top=106, h=S.h-156, x1=S.w*.07, x2=S.w*.36, x3=S.w*.70, w1=S.w*.25, w2=S.w*.30, w3=S.w*.23;
+  rounded(x1,top,w1,h,14,'rgba(255,248,239,.70)'); rounded(x2,top,w2,h,14,'rgba(248,237,223,.72)'); rounded(x3,top,w3,h,14,'rgba(255,248,239,.70)');
+  // LEFT — Therapy Prescription
+  ctx.textAlign='left'; ctx.fillStyle='#754a31'; ctx.font='bold 11px "Courier New",monospace'; ctx.fillText('THERAPY PRESCRIPTION',x1+16,top+24);
+  ctx.font='bold 9px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('TARGET ZONE',x1+16,top+46);
+  ctx.font='bold 15px Arial'; ctx.fillStyle='#c85d76'; wrap(wz.label,x1+16,top+64,w1-32,17,'#c85d76',15);
+  ctx.font='bold 9px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('SEVERITY',x1+16,top+108);
+  let sevColor=p.risk>=65?'#c85d76':p.risk>=35?'#d4a84c':'#6f8a68';
+  ctx.font='bold 13px Arial'; ctx.fillStyle=sevColor; ctx.fillText(p.severity,x1+16,top+124);
+  ctx.font='bold 9px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('STIMULUS WEIGHTING',x1+16,top+152);
+  ctx.font='bold 16px Arial'; ctx.fillStyle='#6f8a68'; ctx.fillText(p.targetPct+'% TARGETED',x1+16,top+172);
+  ctx.font='bold 9px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('CONTROL PROBES',x1+16,top+200);
+  ctx.font='bold 13px Arial'; ctx.fillStyle='#d4a84c'; ctx.fillText(p.controlPct+'% OTHER ZONES',x1+16,top+216);
+  ctx.font='bold 9px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('EST. SESSION COUNT',x1+16,top+244);
+  ctx.font='bold 13px Arial'; ctx.fillStyle='#754a31'; ctx.fillText(p.sessions+' sessions',x1+16,top+260);
+  ctx.font='bold 8px Arial'; ctx.fillStyle='#88766a'; wrap('Weighting and sessions derived from asymmetry index, mean RT, and risk score.',x1+16,top+h-44,w1-32,11,'#88766a',8);
+  // MIDDLE — Adaptive Stimulus Map
+  let mx2=x2+18,my2=top+42,mw2=w2-36,mh2=h-110;
+  ctx.fillStyle='rgba(255,248,239,.64)'; ctx.strokeStyle='rgba(215,196,173,.7)'; ctx.beginPath(); ctx.roundRect(mx2,my2,mw2,mh2,12); ctx.fill(); ctx.stroke();
+  ctx.textAlign='center'; ctx.font='bold 11px Arial'; ctx.fillStyle='#754a31'; ctx.fillText('Adaptive Stimulus Map',mx2+mw2/2,my2-14);
+  ctx.strokeStyle='rgba(123,77,49,.20)'; ctx.strokeRect(mx2+12,my2+16,mw2-24,mh2-32);
+  ctx.fillStyle='rgba(196,93,118,.11)'; ctx.fillRect(mx2+12,my2+16,(mw2-24)/2,mh2-32);
+  ctx.fillStyle='rgba(111,138,104,.11)'; ctx.fillRect(mx2+12+(mw2-24)/2,my2+16,(mw2-24)/2,mh2-32);
+  ctx.strokeStyle='rgba(123,77,49,.16)'; ctx.beginPath(); ctx.moveTo(mx2+mw2/2,my2+16); ctx.lineTo(mx2+mw2/2,my2+mh2-16); ctx.stroke();
+  [1,2].forEach(i=>{ctx.beginPath(); ctx.moveTo(mx2+12,my2+16+(mh2-32)*i/3); ctx.lineTo(mx2+mw2-12,my2+16+(mh2-32)*i/3); ctx.stroke();});
+  // Hotspot position driven by BOTH side and depth — visually distinct per profile
+  let gx=wz.side==='left'?mx2+mw2*.30:mx2+mw2*.70;
+  let gy=wz.depth.includes('NEAR')?my2+mh2*.22:wz.depth.includes('MID')?my2+mh2*.50:my2+mh2*.78;
+  // Hotspot SIZE scales with severity
+  let hotR=p.risk>=65?Math.min(40,mh2*.18):p.risk>=35?Math.min(30,mh2*.13):Math.min(20,mh2*.09);
+  ctx.fillStyle='rgba(200,93,118,.22)'; ctx.beginPath(); ctx.arc(gx,gy,hotR,0,7); ctx.fill();
+  ctx.strokeStyle='#c85d76'; ctx.lineWidth=2; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.arc(gx,gy,hotR*.75,0,7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='#c85d76'; ctx.beginPath(); ctx.arc(gx,gy,7,0,7); ctx.fill();
+  ctx.font='bold 9px Arial'; ctx.fillStyle='#806d60'; ctx.fillText('LEFT',mx2+mw2*.28,my2+14); ctx.fillText('RIGHT',mx2+mw2*.72,my2+14);
+  ctx.fillText('NEAR',mx2+mw2-4,my2+mh2*.17+4); ctx.fillText('MID',mx2+mw2-4,my2+mh2*.50+4); ctx.fillText('FAR',mx2+mw2-4,my2+mh2*.78+4);
+  // Label below hotspot, but clamped so it never exits the map box
+  let lblY=Math.min(gy+hotR+14, my2+mh2-20);
+  ctx.font='bold 9px Arial'; ctx.fillStyle='#c85d76'; ctx.fillText('priority zone',gx,lblY);
+  // Confidence interval
+  ctx.font='bold 8px Arial'; ctx.fillStyle='#88766a'; ctx.fillText('CI: '+p.ci,gx,Math.min(lblY+13, my2+mh2-6));
+  // RIGHT — Session Metrics
+  ctx.textAlign='left'; ctx.fillStyle='#754a31'; ctx.font='bold 11px "Courier New",monospace'; ctx.fillText('SESSION METRICS',x3+16,top+24);
+  let yy=top+48;
+  function metric(label,val,color){ctx.font='bold 9px Arial';ctx.fillStyle='#806d60';ctx.fillText(label,x3+16,yy);ctx.font='bold 13px Arial';ctx.fillStyle=color||'#6f8a68';ctx.fillText(String(val),x3+16,yy+18);yy+=46;}
+  metric('BASELINE RESPONSES',S.responses,'#6f8a68');
+  metric('SUCCESS ESTIMATE',success==='—'?'—':success+'%','#d4a84c');
+  metric('ADAPTIVE WEIGHT',p.targetPct+'% targeted','#c85d76');
+  metric('CUE FREQUENCY',p.freqHz,'#6f8a68');
+  metric('NEXT GOAL',p.risk>=50?'SCAN + HOLD':'INCREASE RANGE','#754a31');
+  ctx.font='bold 8px Arial'; ctx.fillStyle='#88766a'; wrap('Targeted Therapy closes the loop: assessment data becomes a personalized stimulus field, not random game targets.',x3+16,top+h-40,w3-32,11,'#88766a',8);
+}
+
+function drawReport(){let key='report',scroll=S.scroll[key];S.max[key]=Math.max(0,780-S.h);clear();bg();ctx.save();ctx.translate(0,-scroll);textCenter('Clinical Assessment Report',44,22);textCenter('Demo summary summary review and export.',68,13,'#806d60');let mean=S.rts.length?Math.round(S.rts.reduce((a,b)=>a+b,0)/S.rts.length):'—',z=coverage(),ps=planningSummary();let lines=[['Clinical use','Post-stroke spatial neglect screening + rehab planning'],['Responses collected',S.responses],['Left / right response count',`${S.left} / ${S.right}`],['Mean response time',`${mean} ms`],['Spatial Neglect Risk Index',`${computeRisk()}/100`],['Observed bias',biasLabel()],['Priority rehab zone',ps.wz.label],['Wavefront target',ps.hemi]];let x=S.w*.10,y=96,w=S.w*.80,rh=34;ctx.font='bold 13px Arial';lines.forEach((l,i)=>{ctx.fillStyle=i%2?'rgba(215,190,164,.18)':'rgba(255,255,255,.28)';ctx.fillRect(x,y+i*rh,w,rh-5);ctx.fillStyle='#8b7a6e';ctx.textAlign='left';ctx.fillText(l[0],x+14,y+i*rh+20);ctx.fillStyle=i>=4?'#c85d76':'#6f8a68';ctx.textAlign='right';ctx.fillText(String(l[1]),x+w-14,y+i*rh+20)});let cy=y+lines.length*rh+24;rounded(S.w*.10,cy,S.w*.80,114,14);ctx.textAlign='left';ctx.font='bold 13px Arial';ctx.fillStyle='#754a31';ctx.fillText('Clinical Interpretation',S.w*.13,cy+26);ctx.fillStyle='#806d60';let interp=S.responses<4?'Insufficient data for interpretation. Continue assessment until at least 4–6 successful responses are recorded.':`${biasLabel().charAt(0).toUpperCase()+biasLabel().slice(1)} pattern observed (Risk Index ${computeRisk()}/100). The system recommends adaptive therapy probes weighted toward ${ps.wz.label}, with simulated neuromodulation targeting the ${ps.hemi}. Dorsal attention network (IPS/TPJ) is the primary therapeutic target.`;wrap(interp,S.w*.13,cy+50,S.w*.72,18,'#806d60',12);let ty=cy+150;textCenter('Zone Coverage Snapshot',ty,18);let rows=[['Left Near',z.leftNear],['Left Mid',z.leftMid],['Left Far',z.leftFar],['Right Near',z.rightNear],['Right Mid',z.rightMid],['Right Far',z.rightFar]];rows.forEach((r,i)=>{let col=i<3?0:1,row=i%3,rx=S.w*(col?0.52:0.18),ry=ty+24+row*36;ctx.fillStyle='rgba(255,255,255,.28)';ctx.fillRect(rx,ry,S.w*.30,30);ctx.fillStyle='#806d60';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.fillText(r[0],rx+10,ry+20);ctx.fillStyle=r[1]?'#6f8a68':'#c85d76';ctx.textAlign='right';ctx.fillText(String(r[1]),rx+S.w*.30-10,ry+20)});ctx.textAlign='center';ctx.fillStyle='#754a31';ctx.font='bold 12px Arial';ctx.fillText('Use Export Report to download a text summary. Starting a new assessment resets after confirmation.',S.w/2,ty+150);ctx.restore();drawScroll(key);}
+function drawSafety(){clear();bg();textCenter('Safety + Regulatory Framing',56,22);rounded(S.w*.18,110,S.w*.64,180,14);ctx.textAlign='left';ctx.fillStyle='#754a31';ctx.font='bold 15px Arial';ctx.fillText('Simulation boundary',S.w*.22,146);wrap('PHOSPHERE does not diagnose disease, emit ultrasound, or provide therapeutic treatment. The prototype demonstrates a design workflow: camera-based reach behavior → spatial attention metrics → retinotopic mapping → skull-aware planning simulation.',S.w*.22,180,S.w*.56,20,'#806d60',13);}
+function loop(){requestAnimationFrame(loop);if(S.mode==='assess')drawAssess();else if(S.mode==='rehab')drawLiveRehab();else if(S.mode==='module2')drawModule2();else if(S.mode==='module3')drawModule3();else if(S.mode==='wavefront')drawWavefront();else if(S.mode==='module5')drawRehab();else if(S.mode==='report')drawReport();else if(S.mode==='safety')drawSafety();} loop();
+vp.addEventListener('wheel',e=>{if(!['module2','module3','wavefront','module5','report'].includes(S.mode))return;e.preventDefault();S.scroll[S.mode]=Math.max(0,Math.min(S.max[S.mode]||0,S.scroll[S.mode]+e.deltaY));},{passive:false});
+$$('.tab').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+$('#density').oninput=e=>{S.density=parseFloat(e.target.value);$('#densityText').textContent=S.density.toFixed(2)+' g/cm³';updateTransform();}
+$('#startBtn').onclick=()=>{let wasRehab=(S.mode==='rehab'||S.mode==='module5');if(!wasRehab&&(S.responses>0||S.records.length)){if(!confirm('Would you like to wipe the current score and start another assessment? The report and Module 2 dataset will reset as well.'))return;reset();}S.running=true;S.paused=false;setMode(wasRehab?S.mode:'assess');wasRehab?rehabSpawn():spawn();status(wasRehab?(S.mode==='rehab'?'Rehabilitation running':'Targeted therapy running'):'Assessment running');$('#info').classList.add('hidden');log(wasRehab?'Targeted therapy started from Module 2 map.':'Assessment started.');}
+$('#pauseBtn').onclick=()=>{S.paused=!S.paused;status(S.paused?'Assessment paused':'Assessment running');log(S.paused?'Assessment paused.':'Assessment resumed.');}
+$('#stopBtn').onclick=()=>{S.running=false;S.paused=false;status('Assessment ended · dataset preserved');$('#prompt').textContent='Assessment ended — view Module 2 or Report, or press Start for a new test';log('Assessment ended. Dataset preserved for Module 2 and Report.');}
+$('#newBtn').onclick=()=>{if(S.mode==='module5'||S.mode==='rehab'){setMode(S.mode);rehabSpawn();}else{setMode('assess');spawn();}}
+$('#exportBtn').onclick=exportReport;
+$('#camBtn').onclick=enableCam;
+async function enableCam(){try{let stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:540},facingMode:'user'},audio:false});video.srcObject=stream;video.style.display='block';$('#room').style.display='none';S.camera=true;$('#camStatus').textContent='Camera live';if(window.Hands){let hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.55,minTrackingConfidence:.5});hands.onResults(res=>{if(res.multiHandLandmarks&&res.multiHandLandmarks[0]){let lm=res.multiHandLandmarks[0];S.handState=classify(lm);S.handX=1-lm[9].x;S.handY=lm[9].y;}else S.handState='none';});async function tick(){if(video.readyState>=2&&performance.now()-S.lastMP>120){S.lastMP=performance.now();await hands.send({image:video});}requestAnimationFrame(tick)}tick();$('#camStatus').textContent='MediaPipe hand tracking live';}log('Camera enabled. Landmarks hidden; hand label only.');}catch(e){$('#camStatus').textContent='Camera unavailable · simulated room';log('Camera unavailable; simulated room active.');}}
+log('Ready. Use Start to begin; workflow runs Assess → Rehab → Attention Map → Retinotopic → Skull Plan → Targeted Therapy → Safety → Report.');
+</script>
+</body>
+</html>
